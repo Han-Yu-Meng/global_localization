@@ -40,7 +40,7 @@ GlobalLocalization:
     tracking_interval: 2.0
     registered_leaf_size: 0.3 # GICP 精定位跟踪时，对当前帧点云的采样粒度
     max_dist_sq_fine: 1.2     # 精定位 GICP 寻找对应点时的最大距离平方阈值 (单位: 米^2，4.0 代表 2米)
-    max_gicp_error: 40000     # GICP 配准允许的最大误差阈值，超过此值认为匹配无效并增加失败计数
+    max_gicp_error: 100000     # GICP 配准允许的最大误差阈值，超过此值认为匹配无效并增加失败计数
 
     smooth_enabled: true
     smooth_alpha: 0.3
