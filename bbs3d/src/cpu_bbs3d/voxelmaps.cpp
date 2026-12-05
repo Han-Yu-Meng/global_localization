@@ -1,5 +1,6 @@
 #include <cpu_bbs3d/voxelmaps.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace cpu {
@@ -8,7 +9,15 @@ VoxelMaps::VoxelMaps() : min_level_res_(1.0), max_level_(6), max_bucket_scan_cou
 
 VoxelMaps::~VoxelMaps() {}
 
-void VoxelMaps::create_voxelmaps(const std::vector<Eigen::Vector3d>& points, const int v_rate) {
+bool VoxelMaps::create_voxelmaps(const std::vector<Eigen::Vector3d>& points, const int v_rate) {
+  // 硬编码超时：多层体素图构建超过 5 分钟即中止。超大地图可能让构建长期卡住，
+  // 不能无限等下去；超时返回 false，调用方据此禁用 BBS 搜索（半构建的图不可用）。
+  const auto start = std::chrono::steady_clock::now();
+  constexpr auto kBuildTimeout = std::chrono::minutes(5);
+  const auto timed_out = [&]() {
+    return std::chrono::steady_clock::now() - start >= kBuildTimeout;
+  };
+
   const int multi_buckets_size = max_level_ + 1;
   multi_buckets_.resize(multi_buckets_size);
   voxelmaps_res_.resize(multi_buckets_size);
@@ -24,7 +33,10 @@ void VoxelMaps::create_voxelmaps(const std::vector<Eigen::Vector3d>& points, con
   });
 
   // 1 = core voxel (score 2.0), -1 = dilated neighbor (score = neighbor_score_, 默认 1.0)
-  for (const auto& coord : coords) {
+  for (size_t idx = 0; idx < coords.size(); ++idx) {
+    // 每 4096 点检查一次，避免逐点调用 steady_clock 的开销
+    if ((idx & 0xFFF) == 0 && timed_out()) return false;
+    const auto& coord = coords[idx];
     if (weighted_map.count(coord) == 0) {
       weighted_map[coord] = 1;  // core
     } else if (weighted_map[coord] == -1) {
@@ -40,15 +52,18 @@ void VoxelMaps::create_voxelmaps(const std::vector<Eigen::Vector3d>& points, con
       }
     }
   }
+  if (timed_out()) return false;
   multi_buckets_[0] = create_hash_buckets_weighted(weighted_map);
 
   // --- Levels 1..max_level: Max-Pooling from finer level ---
   for (int i = 1; i < multi_buckets_size; i++) {
+    if (timed_out()) return false;
     resolution = resolution * v_rate;
     voxelmaps_res_[i] = resolution;
     weighted_map = max_pool_voxel_map(weighted_map, v_rate);
     multi_buckets_[i] = create_hash_buckets_weighted(weighted_map);
   }
+  return true;
 }
 
 VoxelMaps::UnorderedVoxelMap VoxelMaps::max_pool_voxel_map(

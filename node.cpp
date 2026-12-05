@@ -459,8 +459,11 @@ private:
         if (!voxel_cache_hit) {
             // 邻居体素分数在建体素图时固化，必须在 set_tar_points() 之前设置
             bbs3d_->set_neighbor_score(config_.neighbor_score);
-            bbs3d_->set_tar_points(tar_points, config_.min_level_res, config_.max_level);
-            if (!config_.voxel_dir.empty()) {
+            const bool built = bbs3d_->set_tar_points(tar_points, config_.min_level_res, config_.max_level);
+            if (!built) {
+                // 硬编码 5 分钟超时：半构建的体素图不可用，不写缓存；localize() 会跳过搜索。
+                logger->error("[3dBBS] 多层体素图构建超时（硬编码 5 分钟），已禁用 BBS 搜索；请检查地图规模/点量");
+            } else if (!config_.voxel_dir.empty()) {
                 bbs3d_->save_voxelmaps_cache(config_.voxel_dir, path);
             }
         } else {

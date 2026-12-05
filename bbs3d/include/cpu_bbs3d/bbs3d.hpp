@@ -30,7 +30,10 @@ public:
   BBS3D();
   ~BBS3D();
 
-  void set_tar_points(const std::vector<Eigen::Vector3d>& points, double min_level_res, int max_level);
+  /// 返回 false 表示多层体素图构建超时（5 分钟硬编码上限），此时 BBS 搜索会被跳过。
+  bool set_tar_points(const std::vector<Eigen::Vector3d>& points, double min_level_res, int max_level);
+
+  bool voxel_build_failed() const { return voxel_build_failed_; }
 
   void set_src_points(const std::vector<Eigen::Vector3d>& points);
 
@@ -149,6 +152,7 @@ private:
 private:
   Eigen::Matrix4d global_pose_;
   bool has_timed_out_, has_localized_;
+  bool voxel_build_failed_ = false;  // 多层体素图构建超时，搜索必须跳过
   double elapsed_time_;
 
   std::vector<Eigen::Vector3d> src_points_;

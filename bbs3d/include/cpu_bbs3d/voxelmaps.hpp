@@ -46,7 +46,9 @@ public:
 
   double get_neighbor_score() const { return neighbor_score_; }
 
-  void create_voxelmaps(const std::vector<Eigen::Vector3d>& points, const int v_rate);
+  /// 构建多层体素图。硬编码 5 分钟超时：超时即中止并返回 false，
+  /// 调用方需据此拒绝后续的 BBS 搜索（半构建的体素图不可用）。
+  bool create_voxelmaps(const std::vector<Eigen::Vector3d>& points, const int v_rate);
 
 private:
   std::vector<Eigen::Vector3i> create_neighbor_coords(const Eigen::Vector3i& vec);

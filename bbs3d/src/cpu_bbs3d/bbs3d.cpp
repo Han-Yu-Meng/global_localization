@@ -22,12 +22,13 @@ void BBS3D::set_timeout_duration_in_msec(const int msec) {
   timeout_duration_ = std::chrono::milliseconds(msec);
 }
 
-void BBS3D::set_tar_points(const std::vector<Eigen::Vector3d>& points, double min_level_res, int max_level) {
+bool BBS3D::set_tar_points(const std::vector<Eigen::Vector3d>& points, double min_level_res, int max_level) {
   voxelmaps_ptr_.reset(new VoxelMaps);
   voxelmaps_ptr_->set_min_res(min_level_res);
   voxelmaps_ptr_->set_max_level(max_level);
   voxelmaps_ptr_->set_neighbor_score(neighbor_score_);  // 权重在建图时固化，必须先设
-  voxelmaps_ptr_->create_voxelmaps(points, v_rate_);
+  voxel_build_failed_ = !voxelmaps_ptr_->create_voxelmaps(points, v_rate_);
+  return !voxel_build_failed_;
 }
 
 void BBS3D::set_src_points(const std::vector<Eigen::Vector3d>& points) {
@@ -198,6 +199,13 @@ bool BBS3D::is_spatially_distinct(
 }
 
 void BBS3D::localize() {
+  // 多层体素图构建超时：buckets/res 处于半构建状态，直接跳过搜索（按未匹配处理）。
+  // 外层会读到 has_localized()==false 并打日志，避免卡死或读到未初始化数据。
+  if (voxel_build_failed_) {
+    has_localized_ = false;
+    return;
+  }
+
   // Calc localize time limit
   const auto start_time = std::chrono::system_clock::now();
   const auto time_limit = start_time + timeout_duration_;
